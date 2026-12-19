@@ -5,8 +5,18 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnSugestaoMobile = document.getElementById("btnSugestaoMobile");
 
     const modal = document.getElementById("modalSugestao");
-    const btnFechar = document.getElementById("fecharSugestao");
+    const modalIndisponibilidade = document.getElementById("modalIndisponibilidade");
 
+    const btnFechar = document.getElementById("fecharSugestao");
+    const btnFecharIndisponibilidade = document.getElementById("fecharIndisponibilidade");
+    const btnFecharIndisponibilidadeFooter = document.getElementById("btnFecharIndisponibilidade");
+    const btnIrContato = document.getElementById("btnIrContato");
+
+    // ==================================================
+    // MODAL DISPONÍVEL
+    // ==================================================
+
+    /*
     function abrirModal(e) {
         e.preventDefault();
 
@@ -17,6 +27,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
         btnFechar?.focus();
     }
+    */
+
+
+    // ==================================================
+    // MODAL INDISPONÍVEL
+    // ==================================================
+
+    function abrirModalIndisponivel(e) {
+        e.preventDefault();
+
+        if (!modalIndisponibilidade) return;
+
+        modalIndisponibilidade.classList.add("ativo");
+        document.body.classList.add("modal-open");
+
+        btnFecharIndisponibilidadeFooter?.focus();
+    }
+
+
+    // ==================================================
+    // FECHAMENTO DOS MODAIS
+    // ==================================================
 
     function fecharModalSugestao() {
         if (!modal) return;
@@ -25,30 +57,82 @@ document.addEventListener("DOMContentLoaded", () => {
         document.body.classList.remove("modal-open");
     }
 
-    // Abrir pelo botão desktop
-    btnSugestao?.addEventListener("click", abrirModal);
+    function fecharModalIndisponivel() {
+        if (!modalIndisponibilidade) return;
 
-    // Abrir pelo botão mobile
-    btnSugestaoMobile?.addEventListener("click", abrirModal);
+        modalIndisponibilidade.classList.remove("ativo");
+        document.body.classList.remove("modal-open");
+    }
 
-    // Fechar pelo X
+
+    // ==================================================
+    // BOTÕES DESKTOP E MOBILE
+    // ==================================================
+
+    // DISPONÍVEL:
+    // btnSugestao?.addEventListener("click", abrirModal);
+    // btnSugestaoMobile?.addEventListener("click", abrirModal);
+
+    // INDISPONÍVEL:
+    btnSugestao?.addEventListener("click", abrirModalIndisponivel);
+    btnSugestaoMobile?.addEventListener("click", abrirModalIndisponivel);
+
+
+    // ==================================================
+    // FECHAR MODAL NORMAL
+    // ==================================================
+
     btnFechar?.addEventListener("click", fecharModalSugestao);
 
-    // Fechar pelo botão Cancelar
     document.querySelector("#modalSugestao .btn-cancelar")
         ?.addEventListener("click", fecharModalSugestao);
 
-    // Fechar clicando fora do conteúdo
     modal?.addEventListener("click", (e) => {
         if (e.target === modal) {
             fecharModalSugestao();
         }
     });
 
-    // Fechar com ESC
+
+    // ==================================================
+    // FECHAR MODAL DE INDISPONIBILIDADE
+    // ==================================================
+
+    btnFecharIndisponibilidade?.addEventListener("click", fecharModalIndisponivel);
+
+    btnFecharIndisponibilidadeFooter?.addEventListener("click", fecharModalIndisponivel);
+
+    modalIndisponibilidade?.addEventListener("click", (e) => {
+        if (e.target === modalIndisponibilidade) {
+            fecharModalIndisponivel();
+        }
+    });
+
+
+    // ==================================================
+    // BOTÃO IR PARA CONTATO
+    // ==================================================
+
+    btnIrContato?.addEventListener("click", () => {
+        fecharModalIndisponivel();
+
+        window.location.href = "/contato/";
+    });
+
+
+    // ==================================================
+    // FECHAR COM ESC
+    // ==================================================
+
     document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && modal?.classList.contains("ativo")) {
-            fecharModalSugestao();
+        if (e.key === "Escape") {
+            if (modal?.classList.contains("ativo")) {
+                fecharModalSugestao();
+            }
+
+            if (modalIndisponibilidade?.classList.contains("ativo")) {
+                fecharModalIndisponivel();
+            }
         }
     });
 

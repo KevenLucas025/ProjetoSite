@@ -2183,9 +2183,31 @@
     gap: 8px;
 }
 
-
-/* Balão de disponibilidade */
+/* Balão de disponibilidade ou disponibilidade */
 .balao-indisponivel {
+    display: inline-block;
+    background: #7f1d1d;
+    color: #fecaca;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 7px;
+    border-radius: 6px;
+    white-space: nowrap;
+    border: 1px solid #dc2626;
+    vertical-align: middle;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+/* Efeito ao passar o mouse */
+.sugestoes-indisponivel:hover .balao-indisponivel {
+    background: #991b1b;
+    color: #ffffff;
+    border-color: #ef4444;
+}
+
+/* Balão de disponibilidade ou disponibilidade */
+
+/*.balao-indisponivel {
     display: inline-block;
     background: #064e3b;
     color: #a7f3d0;
@@ -2197,14 +2219,21 @@
     border: 1px solid #059669;
     vertical-align: middle;
     transition: background 0.2s ease, color 0.2s ease;
-}
+}*/
+
+
 
 /* Efeito ao passar o mouse */
+
+/*
 .sugestoes-indisponivel:hover .balao-indisponivel {
     background: #047857;
     color: #CECFD2;
     border-color: #10b981;
 }
+*/
+
+
 
 
 /* Fundo do modal */
@@ -3398,7 +3427,7 @@
     <a href="/contato/">CONTATO</a>
     <a href="#" id="btnSugestao" class="sugestoes-indisponivel">
       SUGESTÕES
-      <span class="balao-indisponivel">Disponível</span>
+      <span class="balao-indisponivel">Indisponível</span>
   </a>
   <a href="{% url 'comentarios' %}">COMENTÁRIOS</a>
     
@@ -3415,7 +3444,7 @@
       <a href="/contato/">Contato</a>
       <a href="#" id="btnSugestaoMobile" class="sugestoes-mobile">
           <span>Sugestões</span>
-          <span class="balao-indisponivel">Disponível</span>
+          <span class="balao-indisponivel">Indisponível</span>
       </a>
       
       <a href="{% url 'comentarios' %}">Comentários</a>
