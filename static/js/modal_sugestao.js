@@ -16,7 +16,6 @@ document.addEventListener("DOMContentLoaded", () => {
     // MODAL DISPONÍVEL
     // ==================================================
 
-    /*
     function abrirModal(e) {
         e.preventDefault();
 
@@ -27,13 +26,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
         btnFechar?.focus();
     }
-    */
+    
 
 
     // ==================================================
     // MODAL INDISPONÍVEL
     // ==================================================
 
+    /*
     function abrirModalIndisponivel(e) {
         e.preventDefault();
 
@@ -44,6 +44,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         btnFecharIndisponibilidadeFooter?.focus();
     }
+    */
 
 
     // ==================================================
@@ -70,12 +71,12 @@ document.addEventListener("DOMContentLoaded", () => {
     // ==================================================
 
     // DISPONÍVEL:
-    // btnSugestao?.addEventListener("click", abrirModal);
-    // btnSugestaoMobile?.addEventListener("click", abrirModal);
+    btnSugestao?.addEventListener("click", abrirModal);
+    btnSugestaoMobile?.addEventListener("click", abrirModal);
 
     // INDISPONÍVEL:
-    btnSugestao?.addEventListener("click", abrirModalIndisponivel);
-    btnSugestaoMobile?.addEventListener("click", abrirModalIndisponivel);
+    //btnSugestao?.addEventListener("click", abrirModalIndisponivel);
+    //btnSugestaoMobile?.addEventListener("click", abrirModalIndisponivel);
 
 
     // ==================================================

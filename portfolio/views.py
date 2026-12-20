@@ -469,6 +469,7 @@ def notificar_novo_comentario(comentario):
 
 
 
+
 def enviar_sugestao(request):
     if request.method != "POST":
         return JsonResponse(
@@ -480,6 +481,10 @@ def enviar_sugestao(request):
         )
 
     try:
+        # ==================================================
+        # RECEBER DADOS
+        # ==================================================
+
         dados = json.loads(request.body)
 
         assunto = str(dados.get("assunto", "")).strip()
@@ -487,7 +492,6 @@ def enviar_sugestao(request):
         email_usuario = str(dados.get("email", "")).strip()
         mensagem = str(dados.get("mensagem", "")).strip()
 
-        # Validar campos obrigatórios
         if not all([assunto, nome, email_usuario, mensagem]):
             return JsonResponse(
                 {
@@ -497,7 +501,10 @@ def enviar_sugestao(request):
                 status=400,
             )
 
-        # Validar e-mail do visitante
+        # ==================================================
+        # VALIDAR E-MAIL
+        # ==================================================
+
         try:
             validate_email(email_usuario)
         except ValidationError:
@@ -509,7 +516,69 @@ def enviar_sugestao(request):
                 status=400,
             )
 
-        # Conteúdo em texto puro (alternativa ao HTML)
+        # ==================================================
+        # AUTENTICAÇÃO OAUTH 2.0
+        # ==================================================
+
+        pasta_projeto = Path(settings.BASE_DIR)
+
+        caminho_token = pasta_projeto / "token.json"
+
+        if not caminho_token.is_file():
+            raise FileNotFoundError(
+                "Arquivo token.json não encontrado."
+            )
+
+        escopos = [
+            "https://www.googleapis.com/auth/gmail.send"
+        ]
+
+        credenciais = Credentials.from_authorized_user_file(
+            str(caminho_token),
+            escopos,
+        )
+
+        # Renovar token automaticamente
+        if not credenciais.valid:
+
+            if credenciais.expired and credenciais.refresh_token:
+
+                logger.info(
+                    "Token OAuth expirado. Renovando credenciais..."
+                )
+
+                credenciais.refresh(Request())
+
+                # Salvar token atualizado
+                with caminho_token.open(
+                    "w",
+                    encoding="utf-8"
+                ) as arquivo:
+                    arquivo.write(credenciais.to_json())
+
+                logger.info("Token OAuth renovado com sucesso.")
+
+            else:
+                raise RuntimeError(
+                    "Credenciais Gmail inválidas. "
+                    "É necessária uma nova autorização OAuth."
+                )
+
+        # ==================================================
+        # CONECTAR À GMAIL API
+        # ==================================================
+
+        servico = build(
+            "gmail",
+            "v1",
+            credentials=credenciais,
+            cache_discovery=False,
+        )
+
+        # ==================================================
+        # CONTEÚDO EM TEXTO PURO
+        # ==================================================
+
         corpo = (
             "Nova sugestão recebida pelo portfólio.\n\n"
             f"Assunto: {assunto}\n"
@@ -518,34 +587,54 @@ def enviar_sugestao(request):
             f"Mensagem:\n{mensagem}"
         )
 
-        # Localizar a imagem dentro de static/
+        # ==================================================
+        # LOCALIZAR IMAGEM
+        # ==================================================
+
         pasta_static = Path(settings.BASE_DIR) / "static"
-        caminho_imagem = pasta_static / "imagem_navegador" / "logo_site.png"
+
+        caminho_imagem = (
+            pasta_static
+            / "imagem_navegador"
+            / "logo_site.png"
+        )
 
         if not caminho_imagem.is_file():
-            logger.warning("Imagem do e-mail não encontrada: %s", caminho_imagem)
+            logger.warning(
+                "Imagem do e-mail não encontrada: %s",
+                caminho_imagem,
+            )
             caminho_imagem = None
-            
-        # HTML da imagem: vazio caso o arquivo não seja encontrado
+
         imagem_html = ""
 
-        
         if caminho_imagem:
             imagem_html = """
                 <img
                     src="cid:imagem_navegador"
                     alt="Logo do portfólio"
-                    style="display:block;width:100%;max-width:100%;height:auto;border-radius:12px;margin-bottom:24px;"
+                    style="
+                        display:block;
+                        width:100%;
+                        max-width:100%;
+                        height:auto;
+                        border-radius:12px;
+                        margin-bottom:24px;
+                    "
                 >
             """
 
-        # Montar o HTML do e-mail
+        # ==================================================
+        # HTML DO E-MAIL
+        # ==================================================
+
         html_corpo = f"""
         <!DOCTYPE html>
         <html lang="pt-BR">
         <head>
             <meta charset="UTF-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <meta name="viewport"
+                  content="width=device-width, initial-scale=1.0">
             <title>Nova sugestão recebida</title>
         </head>
 
@@ -627,7 +716,10 @@ def enviar_sugestao(request):
                             <strong>E-mail:</strong>
                             <a
                                 href="mailto:{escape(email_usuario)}"
-                                style="color: #047857; text-decoration: none;"
+                                style="
+                                    color: #047857;
+                                    text-decoration: none;
+                                "
                             >
                                 {escape(email_usuario)}
                             </a>
@@ -665,9 +757,7 @@ def enviar_sugestao(request):
                 ">
                     <p style="
                         margin: 0;
-                        
                         color: #CECFD2;
-                        
                         font-size: 12px;
                         line-height: 1.6;
                     ">
@@ -682,41 +772,101 @@ def enviar_sugestao(request):
         </html>
         """
 
-        # Criar a mensagem
+        # ==================================================
+        # CRIAR MENSAGEM
+        # ==================================================
+
+        email_remetente = settings.EMAIL_HOST_USER
+
+        if not email_remetente:
+            raise ValueError(
+                "EMAIL_HOST_USER não está configurado."
+            )
+
         email_envio = EmailMultiAlternatives(
             subject=f"[Portfólio] {assunto}",
             body=corpo,
-            from_email=settings.DEFAULT_FROM_EMAIL,
+            from_email=email_remetente,
             to=["sitepessoal2027@hotmail.com"],
             reply_to=[email_usuario],
         )
 
-        # Anexar a versão HTML
-        email_envio.attach_alternative(html_corpo, "text/html")
+        # Adicionar versão HTML
+        email_envio.attach_alternative(
+            html_corpo,
+            "text/html",
+        )
 
-        # Incorporar a imagem no corpo do e-mail
+        # ==================================================
+        # IMAGEM INCORPORADA
+        # ==================================================
+
         if caminho_imagem:
-            mime_type, _ = mimetypes.guess_type(str(caminho_imagem))
+
+            mime_type, _ = mimetypes.guess_type(
+                str(caminho_imagem)
+            )
+
+            subtipo = (
+                mime_type.split("/", 1)[1]
+                if mime_type
+                else "png"
+            )
 
             with caminho_imagem.open("rb") as arquivo:
                 imagem = MIMEImage(
                     arquivo.read(),
-                    _subtype=mime_type.split("/", 1)[1]
+                    _subtype=subtipo,
                 )
 
-            imagem.add_header("Content-ID", "<imagem_navegador>")
+            imagem.add_header(
+                "Content-ID",
+                "<imagem_navegador>",
+            )
+
             imagem.add_header(
                 "Content-Disposition",
                 "inline",
-                filename=caminho_imagem.name
+                filename=caminho_imagem.name,
             )
 
             email_envio.attach(imagem)
 
-        # Enviar pelo Gmail
-        enviar_pela_gmail_api(email_envio)
+        # ==================================================
+        # CODIFICAR MENSAGEM PARA A GMAIL API
+        # ==================================================
 
-        return JsonResponse({"status": "ok"})
+        mensagem_bytes = email_envio.message().as_bytes()
+
+        mensagem_codificada = base64.urlsafe_b64encode(
+            mensagem_bytes
+        ).decode("utf-8")
+
+        # ==================================================
+        # ENVIAR PELA GMAIL API
+        # ==================================================
+
+        resultado = servico.users().messages().send(
+            userId="me",
+            body={
+                "raw": mensagem_codificada
+            },
+        ).execute()
+
+        logger.info(
+            "Sugestão enviada pela Gmail API. ID: %s",
+            resultado.get("id"),
+        )
+
+        return JsonResponse(
+            {
+                "status": "ok",
+            }
+        )
+
+    # ==================================================
+    # TRATAMENTO DE ERROS
+    # ==================================================
 
     except json.JSONDecodeError:
         return JsonResponse(
@@ -728,7 +878,9 @@ def enviar_sugestao(request):
         )
 
     except Exception:
-        logger.exception("Erro ao enviar sugestão pelo Gmail.")
+        logger.exception(
+            "Erro ao enviar sugestão pela Gmail API."
+        )
 
         return JsonResponse(
             {
@@ -739,51 +891,6 @@ def enviar_sugestao(request):
         )
 
 
-def enviar_pela_gmail_api(email_envio):
-    escopos = ["https://www.googleapis.com/auth/gmail.send"]
-
-    token_json = os.getenv("GOOGLE_TOKEN_JSON")
-    caminho_token = Path(settings.BASE_DIR) / "token.json"
-
-    if token_json:
-        credenciais = Credentials.from_authorized_user_info(
-            json.loads(token_json),
-            escopos,
-        )
-    elif caminho_token.is_file():
-        credenciais = Credentials.from_authorized_user_file(
-            str(caminho_token),
-            escopos,
-        )
-    else:
-        raise RuntimeError(
-            "Credenciais da Gmail API não encontradas."
-        )
-
-    if not credenciais.valid:
-        if credenciais.expired and credenciais.refresh_token:
-            credenciais.refresh(Request())
-        else:
-            raise RuntimeError(
-                "Não foi possível renovar a autorização do Gmail."
-            )
-
-    servico = build(
-        "gmail",
-        "v1",
-        credentials=credenciais,
-        cache_discovery=False,
-    )
-
-    mensagem_bytes = email_envio.message().as_bytes()
-    mensagem_codificada = base64.urlsafe_b64encode(
-        mensagem_bytes
-    ).decode("utf-8")
-
-    servico.users().messages().send(
-        userId="me",
-        body={"raw": mensagem_codificada},
-    ).execute()
 
 
 
