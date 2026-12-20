@@ -520,21 +520,21 @@ def enviar_sugestao(request):
         # AUTENTICAÇÃO OAUTH 2.0
         # ==================================================
 
-        pasta_projeto = Path(settings.BASE_DIR)
+        token_json = os.getenv("GOOGLE_TOKEN_JSON")
 
-        caminho_token = pasta_projeto / "token.json"
-
-        if not caminho_token.is_file():
-            raise FileNotFoundError(
-                "Arquivo token.json não encontrado."
+        if not token_json:
+            raise ValueError(
+                "GOOGLE_TOKEN_JSON não configurado no ambiente."
             )
+
+        dados_token = json.loads(token_json)
 
         escopos = [
             "https://www.googleapis.com/auth/gmail.send"
         ]
 
-        credenciais = Credentials.from_authorized_user_file(
-            str(caminho_token),
+        credenciais = Credentials.from_authorized_user_info(
+            dados_token,
             escopos,
         )
 
@@ -543,18 +543,9 @@ def enviar_sugestao(request):
 
             if credenciais.expired and credenciais.refresh_token:
 
-                logger.info(
-                    "Token OAuth expirado. Renovando credenciais..."
-                )
+                logger.info("Token OAuth expirado. Renovando...")
 
                 credenciais.refresh(Request())
-
-                # Salvar token atualizado
-                with caminho_token.open(
-                    "w",
-                    encoding="utf-8"
-                ) as arquivo:
-                    arquivo.write(credenciais.to_json())
 
                 logger.info("Token OAuth renovado com sucesso.")
 
