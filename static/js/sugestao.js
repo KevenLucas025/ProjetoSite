@@ -25,8 +25,8 @@ document.addEventListener("DOMContentLoaded", () => {
             textoBtn.textContent = "Enviando";
 
             try {
-                console.log("Enviando pro Django:", dados);
-                console.log("CSRF Token:", getCookie("csrftoken"));
+                //console.log("Enviando pro Django:", dados);
+                //console.log("CSRF Token:", getCookie("csrftoken"));
 
                 const res = await fetch("/enviar_sugestao/", {
                     method: "POST",
@@ -38,11 +38,11 @@ document.addEventListener("DOMContentLoaded", () => {
                     body: JSON.stringify(dados)
                 });
 
-                console.log("Status da resposta:", res.status);
+                //console.log("Status da resposta:", res.status);
 
                 const data = await res.json();
 
-                console.log("Resposta do backend:", data);
+                //console.log("Resposta do backend:", data);
 
                 if (!res.ok || data.status !== "ok") {
                     throw new Error(
@@ -54,7 +54,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 form.reset();
 
             } catch (err) {
-                console.error("Erro completo:", err);
+                //console.error("Erro completo:", err);
                 alert("Erro ao enviar sugestão.\n" + err.message);
 
             } finally {
