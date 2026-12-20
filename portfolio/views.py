@@ -31,104 +31,17 @@ from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 import base64
+from .comentarios_storage import (
+    listar_comentarios,
+    obter_comentario,
+    criar_comentario,
+    editar_comentario as editar_comentario_remoto,
+    ComentariosStorageError,
+)
+
 
 logger = logging.getLogger(__name__)
 
-
-# ==========================================================
-# ARMAZENAMENTO DE COMENTÁRIOS
-# Local: db.sqlite3
-# Render: comentarios.json
-# ==========================================================
-def usar_json_comentarios():
-    return (
-        os.environ.get("RENDER", "").lower() == "true"
-        or os.environ.get("COMENTARIOS_JSON", "").lower() == "true"
-    )
-
-
-ARQUIVO_COMENTARIOS = Path(settings.BASE_DIR) / "comentarios.json"
-
-
-def ler_comentarios_json() -> list[dict]:
-    if not ARQUIVO_COMENTARIOS.exists():
-        return []
-
-    try:
-        with ARQUIVO_COMENTARIOS.open("r", encoding="utf-8") as arquivo:
-            dados = json.load(arquivo)
-
-        if not isinstance(dados, list):
-            raise ValueError(
-                "O arquivo de comentários deve conter uma lista."
-            )
-
-        return dados
-
-    except (json.JSONDecodeError, UnicodeDecodeError, ValueError):
-        logger.exception("Erro ao ler comentarios.json.")
-        raise
-
-def salvar_comentarios_json(comentarios):
-    temporario = ARQUIVO_COMENTARIOS.with_suffix(".tmp")
-
-    with temporario.open("w", encoding="utf-8") as arquivo:
-        json.dump(
-            comentarios,
-            arquivo,
-            ensure_ascii=False,
-            indent=4,
-        )
-
-    # Substitui o arquivo somente depois de concluir a escrita.
-    temporario.replace(ARQUIVO_COMENTARIOS)
-
-
-class ComentarioJSON:
-    TIPOS = {
-        "elogio": "Elogio",
-        "sugestao": "Sugestão",
-        "critica": "Crítica ou reclamação",
-    }
-
-    def __init__(self, dados):
-        self.pk = dados["id"]
-        self.id = dados["id"]
-        self.nome = dados["nome"]
-        self.texto = dados["texto"]
-        self.avaliacao = int(dados["avaliacao"])
-        self.tipo = dados["tipo"]
-        self.publico = dados.get("publico", True)
-        self.editado = dados.get("editado", False)
-        self.token_edicao_hash = dados.get("token_edicao_hash", "")
-
-        self.criado_em = datetime.fromisoformat(dados["criado_em"])
-
-        editado_em = dados.get("editado_em")
-        self.editado_em = (
-            datetime.fromisoformat(editado_em)
-            if editado_em else None
-        )
-
-    def get_tipo_display(self):
-        return self.TIPOS.get(self.tipo, self.tipo)
-
-    def to_dict(self):
-        return {
-            "id": self.pk,
-            "nome": self.nome,
-            "texto": self.texto,
-            "avaliacao": self.avaliacao,
-            "tipo": self.tipo,
-            "publico": self.publico,
-            "editado": self.editado,
-            "editado_em": (
-                self.editado_em.isoformat()
-                if self.editado_em else None
-            ),
-            "token_edicao_hash": self.token_edicao_hash,
-            "criado_em": self.criado_em.isoformat(),
-        }
 
 
 @ensure_csrf_cookie
@@ -157,98 +70,153 @@ def contato(request):
 
 
 
+# ==========================================================
+# CONFIGURAÇÃO DO ARMAZENAMENTO DE COMENTÁRIOS
+# ==========================================================
+def usar_cloudflare_comentarios():
+    """
+    Produção: Cloudflare D1.
+    Desenvolvimento local: SQLite do Django.
+    """
+
+    return (
+        os.environ.get("RENDER", "").lower() == "true"
+        or os.environ.get(
+            "COMENTARIOS_CLOUDFLARE", ""
+        ).lower() == "true"
+    )
+
+
 
 
 def comentarios(request):
+
+    # ======================================================
+    # CADASTRAR COMENTÁRIO
+    # ======================================================
+
     if request.method == "POST":
+
         form = ComentarioForm(request.POST)
 
         if form.is_valid():
+
+            # Proteção contra bots (honeypot).
             if form.cleaned_data.get("website"):
                 return redirect("comentarios")
 
             token = secrets.token_urlsafe(32)
-            agora = timezone.now()
 
-            if usar_json_comentarios():
-                registros = ler_comentarios_json()
+            token_hash = hashlib.sha256(
+                token.encode("utf-8")
+            ).hexdigest()
 
-                novo_id = max(
-                    (int(item["id"]) for item in registros),
-                    default=0,
-                ) + 1
+            try:
 
-                comentario = ComentarioJSON({
-                    "id": novo_id,
-                    "nome": form.cleaned_data["nome"],
-                    "texto": form.cleaned_data["texto"],
-                    "avaliacao": form.cleaned_data["avaliacao"],
-                    "tipo": form.cleaned_data["tipo"],
-                    "publico": True,
-                    "editado": False,
-                    "editado_em": None,
-                    "token_edicao_hash": hashlib.sha256(
-                        token.encode("utf-8")
-                    ).hexdigest(),
-                    "criado_em": agora.isoformat(),
-                })
+                if usar_cloudflare_comentarios():
 
-                registros.append(comentario.to_dict())
-                salvar_comentarios_json(registros)
+                    # --------------------------------------
+                    # CLOUDFLARE D1
+                    # --------------------------------------
 
-            else:
-                comentario = form.save(commit=False)
+                    comentario = criar_comentario(
+                        nome=form.cleaned_data["nome"],
+                        texto=form.cleaned_data["texto"],
+                        avaliacao=form.cleaned_data["avaliacao"],
+                        tipo=form.cleaned_data["tipo"],
+                        token_edicao_hash=token_hash,
+                    )
 
-                comentario.token_edicao_hash = hashlib.sha256(
-                    token.encode("utf-8")
-                ).hexdigest()
+                else:
 
-                comentario.save()
-                form.save_m2m()
+                    # --------------------------------------
+                    # SQLITE LOCAL
+                    # --------------------------------------
 
-            notificar_novo_comentario(comentario)
+                    comentario = form.save(commit=False)
 
-            resposta = redirect("comentarios")
+                    comentario.token_edicao_hash = token_hash
 
-            resposta.set_cookie(
-                key=f"comentario_edicao_{comentario.pk}",
-                value=token,
-                max_age=60 * 60 * 24 * 365,
-                httponly=True,
-                secure=request.is_secure(),
-                samesite="Lax",
-                path="/",
-            )
+                    comentario.save()
 
-            return resposta
+                    form.save_m2m()
+
+                # ------------------------------------------
+                # NOTIFICAÇÃO TELEGRAM
+                # ------------------------------------------
+
+                notificar_novo_comentario(comentario)
+
+                # ------------------------------------------
+                # COOKIE DE EDIÇÃO
+                # ------------------------------------------
+
+                resposta = redirect("comentarios")
+
+                resposta.set_cookie(
+                    key=f"comentario_edicao_{comentario.pk}",
+                    value=token,
+                    max_age=60 * 60 * 24 * 365,
+                    httponly=True,
+                    secure=request.is_secure(),
+                    samesite="Lax",
+                    path="/",
+                )
+
+                return resposta
+
+            except ComentariosStorageError:
+
+                logger.exception(
+                    "Erro ao cadastrar comentário."
+                )
+
+                form.add_error(
+                    None,
+                    "Não foi possível enviar seu comentário. "
+                    "Tente novamente mais tarde."
+                )
 
     else:
         form = ComentarioForm()
 
-    if usar_json_comentarios():
-        registros = ler_comentarios_json()
+    # ======================================================
+    # LISTAR COMENTÁRIOS
+    # ======================================================
 
-        lista_comentarios = [
-            ComentarioJSON(item)
-            for item in registros
-            if item.get("publico", True)
-        ]
+    try:
 
-        lista_comentarios.sort(
-            key=lambda item: item.criado_em,
-            reverse=True,
+        if usar_cloudflare_comentarios():
+
+            lista_comentarios = listar_comentarios()
+
+        else:
+
+            lista_comentarios = list(
+                Comentario.objects.filter(
+                    publico=True
+                ).order_by("-criado_em")
+            )
+
+    except ComentariosStorageError:
+
+        logger.exception(
+            "Erro ao carregar comentários."
         )
 
-    else:
-        lista_comentarios = list(
-            Comentario.objects.filter(publico=True).order_by("-criado_em")
-        )
+        lista_comentarios = []
+
+    # ======================================================
+    # IDENTIFICAR COMENTÁRIOS EDITÁVEIS
+    # ======================================================
 
     comentarios_editaveis = []
 
     for item in lista_comentarios:
+
         token_cookie = request.COOKIES.get(
-            f"comentario_edicao_{item.pk}", ""
+            f"comentario_edicao_{item.pk}",
+            "",
         )
 
         if not token_cookie or not item.token_edicao_hash:
@@ -258,8 +226,15 @@ def comentarios(request):
             token_cookie.encode("utf-8")
         ).hexdigest()
 
-        if hmac.compare_digest(hash_token, item.token_edicao_hash):
+        if hmac.compare_digest(
+            hash_token,
+            item.token_edicao_hash,
+        ):
             comentarios_editaveis.append(item.pk)
+
+    # ======================================================
+    # RENDERIZAR PÁGINA
+    # ======================================================
 
     return render(
         request,
@@ -273,48 +248,63 @@ def comentarios(request):
     )
 
 
+
+
 def editar_comentario(request, pk):
-    usando_json = usar_json_comentarios()
 
-    # Inicializa as variáveis utilizadas no modo JSON.
-    registros = []
-    registro = None
+    usando_cloudflare = usar_cloudflare_comentarios()
 
-    if usando_json:
-        registros = ler_comentarios_json()
+    # ======================================================
+    # LOCALIZAR COMENTÁRIO
+    # ======================================================
 
-        registro_encontrado = next(
-            (
-                item
-                for item in registros
-                if int(item["id"]) == int(pk)
-            ),
-            None,
-        )
+    try:
 
-        if registro_encontrado is None:
-            return JsonResponse(
-                {
-                    "sucesso": False,
-                    "erro": "Comentário não encontrado.",
-                },
-                status=404,
+        if usando_cloudflare:
+
+            comentario = obter_comentario(pk)
+
+            if comentario is None:
+                return JsonResponse(
+                    {
+                        "sucesso": False,
+                        "erro": "Comentário não encontrado.",
+                    },
+                    status=404,
+                )
+
+        else:
+
+            comentario = get_object_or_404(
+                Comentario,
+                pk=pk,
             )
 
-        # Após a validação, registro não é mais None.
-        registro = registro_encontrado
-        comentario = ComentarioJSON(registro)
+    except ComentariosStorageError:
 
-    else:
-        comentario = get_object_or_404(Comentario, pk=pk)
+        logger.exception(
+            "Erro ao localizar comentário para edição."
+        )
 
-    # Valida o token de edição armazenado no cookie.
+        return JsonResponse(
+            {
+                "sucesso": False,
+                "erro": "Não foi possível acessar o comentário.",
+            },
+            status=503,
+        )
+
+    # ======================================================
+    # VALIDAR COOKIE DE EDIÇÃO
+    # ======================================================
+
     token_cookie = request.COOKIES.get(
         f"comentario_edicao_{comentario.pk}",
         "",
     )
 
     if not token_cookie or not comentario.token_edicao_hash:
+
         return JsonResponse(
             {
                 "sucesso": False,
@@ -331,6 +321,7 @@ def editar_comentario(request, pk):
         hash_token,
         comentario.token_edicao_hash,
     ):
+
         return JsonResponse(
             {
                 "sucesso": False,
@@ -339,8 +330,12 @@ def editar_comentario(request, pk):
             status=403,
         )
 
-    # Aceita somente requisições POST.
+    # ======================================================
+    # VALIDAR MÉTODO HTTP
+    # ======================================================
+
     if request.method != "POST":
+
         return JsonResponse(
             {
                 "sucesso": False,
@@ -349,12 +344,17 @@ def editar_comentario(request, pk):
             status=405,
         )
 
+    # ======================================================
+    # VALIDAR FORMULÁRIO
+    # ======================================================
+
     form = ComentarioForm(
         request.POST,
-        instance=None if usando_json else comentario,
+        instance=None if usando_cloudflare else comentario,
     )
 
     if not form.is_valid():
+
         return JsonResponse(
             {
                 "sucesso": False,
@@ -363,8 +363,12 @@ def editar_comentario(request, pk):
             status=400,
         )
 
-    # Proteção contra envio automatizado pelo campo honeypot.
+    # ======================================================
+    # PROTEÇÃO HONEYPOT
+    # ======================================================
+
     if form.cleaned_data.get("website"):
+
         return JsonResponse(
             {
                 "sucesso": False,
@@ -373,40 +377,52 @@ def editar_comentario(request, pk):
             status=400,
         )
 
-    if usando_json:
-        # Proteção adicional para garantir que o registro existe.
-        if registro is None:
-            return JsonResponse(
-                {
-                    "sucesso": False,
-                    "erro": "Comentário não encontrado.",
-                },
-                status=404,
+    # ======================================================
+    # ATUALIZAR COMENTÁRIO
+    # ======================================================
+
+    try:
+
+        if usando_cloudflare:
+
+            # ----------------------------------------------
+            # CLOUDFLARE D1
+            # ----------------------------------------------
+
+            comentario = editar_comentario_remoto(
+                pk=pk,
+                nome=form.cleaned_data["nome"],
+                texto=form.cleaned_data["texto"],
+                avaliacao=form.cleaned_data["avaliacao"],
+                tipo=form.cleaned_data["tipo"],
             )
 
-        campos = {
-            "nome": form.cleaned_data["nome"],
-            "texto": form.cleaned_data["texto"],
-            "avaliacao": form.cleaned_data["avaliacao"],
-            "tipo": form.cleaned_data["tipo"],
-        }
+        else:
 
-        houve_alteracao = any(
-            str(registro[campo]) != str(valor)
-            for campo, valor in campos.items()
+            # ----------------------------------------------
+            # SQLITE LOCAL
+            # ----------------------------------------------
+
+            comentario = form.save()
+
+    except ComentariosStorageError:
+
+        logger.exception(
+            "Erro ao atualizar comentário no armazenamento."
         )
 
-        registro.update(campos)
+        return JsonResponse(
+            {
+                "sucesso": False,
+                "erro": "Não foi possível atualizar o comentário. "
+                        "Tente novamente.",
+            },
+            status=503,
+        )
 
-        if houve_alteracao:
-            registro["editado"] = True
-            registro["editado_em"] = timezone.now().isoformat()
-
-        salvar_comentarios_json(registros)
-        comentario = ComentarioJSON(registro)
-
-    else:
-        comentario = form.save()
+    # ======================================================
+    # RESPOSTA
+    # ======================================================
 
     return JsonResponse(
         {
@@ -417,12 +433,15 @@ def editar_comentario(request, pk):
             "tipo": comentario.get_tipo_display(),
             "editado": comentario.editado,
             "editado_em": (
-                comentario.editado_em.strftime("%d/%m/%Y %H:%M")
+                timezone.localtime(
+                    comentario.editado_em
+                ).strftime("%d/%m/%Y %H:%M")
                 if comentario.editado_em
                 else ""
             ),
         }
     )
+
 
 
 
@@ -515,6 +534,7 @@ def enviar_sugestao(request):
                 },
                 status=400,
             )
+
 
         # ==================================================
         # AUTENTICAÇÃO OAUTH 2.0
