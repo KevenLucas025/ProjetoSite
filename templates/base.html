@@ -3159,26 +3159,42 @@
       align-items: center;
       justify-content: center;
       gap: 7px;
-
       width: 100%;
       box-sizing: border-box;
       white-space: nowrap;
   }
-  /* Selo de indisponibilidade no mobile */
-  .menu-dropdown .balao-indisponivel {
+
+/*Selo de indisponibilidade ou disponibilidade no mobile (vermelho para quando tiver indisponível) */
+    .menu-dropdown .balao-indisponivel {
       display: inline-block;
       flex-shrink: 0;
-
-      background: #064e3b;
-      color: #a7f3d0;
-      border: 1px solid #059669;
+      background: #7f1d1d;
+      color: #fecaca;
+      border: 1px solid #dc2626;
       border-radius: 5px;
-
       padding: 3px 6px;
       font-size: 9px;
       font-weight: 700;
       line-height: 1.2;
   }
+  
+  
+  /* Selo de indisponibilidade ou disponibilidade no mobile (verde para quando tiver disponível) */
+  /*
+    .menu-dropdown .balao-indisponivel {
+      display: inline-block;
+      flex-shrink: 0;
+      background: #064e3b;
+      color: #a7f3d0;
+      border: 1px solid #059669;
+      border-radius: 5px;
+      padding: 3px 6px;
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1.2;
+  }
+  */
+
 
     /* menu escondido */
     .menu-dropdown {
@@ -3188,18 +3204,13 @@
       width: 200px;
       text-align: center;
       background: #1a1a1a;
-      
       display: flex; 
       flex-direction: column;
-
       overflow: hidden;
-
       max-height: 0; /* começa fechado */
-
       padding: 0;
       gap: 0;
       border-width: 0; 
-
       transition: all 0.50s ease;  
       z-index: 9999;
     }

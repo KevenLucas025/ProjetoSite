@@ -112,7 +112,6 @@ document.addEventListener("DOMContentLoaded", () => {
     // ==================================================
     // BOTÃO IR PARA CONTATO
     // ==================================================
-
     btnIrContato?.addEventListener("click", () => {
         fecharModalIndisponivel();
 
