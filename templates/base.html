@@ -2893,6 +2893,30 @@
 }
 @media (max-width: 768px){
 
+
+  .aviso-acesso-projetos {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    margin: 20px 0 25px;
+    background: rgba(59, 130, 246, 0.08);
+    border: 1px solid rgba(59, 130, 246, 0.25);
+    border-radius: 12px;
+    color: var(--texto-principal);
+    }
+
+    .aviso-acesso-projetos span {
+        font-size: 22px;
+        flex-shrink: 0;
+    }
+
+    .aviso-acesso-projetos p {
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.6;
+    }
+
   .comentarios-pagina {
         padding: 45px 16px;
     }
@@ -2908,12 +2932,13 @@
 
 
    .case-header h2{
-      font-size:3rem;
+      font-size:2rem;
       margin:15px 1px;
       align-items: center;
       justify-content: center;
       text-align: center;
       display: flex;
+      overflow-wrap: break-word;;
 
     }
 
@@ -3010,6 +3035,7 @@
       max-width:850px;
       margin:auto auto 70px;
       align-items: center;
+      flex-wrap: wrap;
 
     }
 
@@ -3434,7 +3460,7 @@
     <a href="/contato/">CONTATO</a>
     <a href="#" id="btnSugestao" class="sugestoes-indisponivel">
       SUGESTÕES
-      <span class="balao-indisponivel">Indisponível</span>
+      <span class="balao-indisponivel">Disponível</span>
   </a>
   <a href="{% url 'comentarios' %}">COMENTÁRIOS</a>
     
@@ -3451,7 +3477,7 @@
       <a href="/contato/">Contato</a>
       <a href="#" id="btnSugestaoMobile" class="sugestoes-mobile">
           <span>Sugestões</span>
-          <span class="balao-indisponivel">Indisponível</span>
+          <span class="balao-indisponivel">Disponível</span>
       </a>
       
       <a href="{% url 'comentarios' %}">Comentários</a>

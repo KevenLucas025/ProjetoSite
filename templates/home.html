@@ -43,7 +43,7 @@
   <!-- PROJETO EM DESTAQUE -->
 <section class="secao-destaque-desktop">
     <div class="videos-grid">
-        {% for p in destaques|slice:":2" %}
+        {% for p in destaques|slice:":3" %}
         <section class="video-hero">
             <div class="video-titulo">
                 <span class="animar-sub">Projeto de Destaque</span>
@@ -67,15 +67,21 @@
                 </div>
             </div>
 
-            <video
-                class="video-fullscreen"
-                autoplay
-                muted
-                loop
-                playsinline
-                preload="auto">
-                <source src="{% if p.video_demo %}{{ p.video_demo }}{% else %}{% if forloop.first %}https://res.cloudinary.com/dwz3wrelv/video/upload/v1774199653/Sistema_de_Gerenciamento_cfig1s.mp4{% else %}https://res.cloudinary.com/dwz3wrelv/video/upload/v1782604739/Kanban_gsbbfr.mp4{% endif %}{% endif %}" type="video/mp4">
-            </video>
+            
+            {% if p.video_demo %}
+                <video
+                    class="video-fullscreen"
+                    autoplay
+                    muted
+                    loop
+                    playsinline
+                    preload="auto">
+
+                    <source src="{{ p.video_demo }}" type="video/mp4">
+
+                </video>
+            {% endif %}
+
 
             <button class="btn-video">❚❚</button>
             <div class="video-overlay-sombra"></div>
@@ -85,9 +91,22 @@
 </section>
 
 
-<!-- PROJETO EM DESTAQUE SOMENTE PARA MOBILE-->
+
+<!-- PROJETO EM DESTAQUE SOMENTE PARA MOBILE -->
 <section class="secao-destaque-mobile">
+
     <h2 class="titulo-secao">Projetos em destaque</h2>
+
+    <!-- AVISO DE COMPATIBILIDADE -->
+    <div class="aviso-acesso-projetos">
+        <span>💻</span>
+        <p>
+            <strong>Importante:</strong> Alguns projetos foram desenvolvidos
+            exclusivamente para computadores e podem não funcionar corretamente
+            em celulares. Para uma melhor experiência, recomendamos acessá-los
+            por um computador.
+        </p>
+    </div>
 
     {% for p in destaques %}
     <div class="projeto-destaque">
@@ -106,13 +125,13 @@
                 <div class="overlay-botoes">
                     {% if p.tem_download %}
                         {% if p.link_demo %}
-                            <a href="https://github.com/KevenLucas025/Sistema-de-Gerenciamento---Download/releases/download/v1.1.18/Sistema-de-Gerenciamento.zip" target="_blank" class="btn-overlay">
+                            <a href="https://github.com/KevenLucas025/Sistema-de-Gerenciamento---Download/releases/download/v1.1.18/Sistema-de-Gerenciamento.zip" target="_blank" rel="noopener noreferrer" class="btn-overlay">
                                 Download do Sistema
                             </a>
                         {% endif %}
                     {% else %}
                         {% if p.link_github %}
-                            <a href="{{ p.link_github }}" target="_blank" class="btn-overlay">
+                            <a href="{{ p.link_github }}" target="_blank" rel="noopener noreferrer" class="btn-overlay">
                                 GitHub
                             </a>
                         {% endif %}
@@ -132,20 +151,31 @@
 
             <div class="mobile-botoes">
 
-                {% if forloop.counter == 2 %}
+                {% if forloop.counter == 1 %}
+
+                    <a href="https://github.com/KevenLucas025/Sistema-de-Gerenciamento---Download/releases/download/v1.1.18/Sistema-de-Gerenciamento.zip"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="btn-mobile download">
+                        Download do Sistema
+                    </a>
+
+                {% elif forloop.counter == 2 %}
 
                     <a href="https://kanban-82vd.onrender.com/"
-                       target="_blank"
-                       class="btn-kanban">
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="btn-kanban">
                         Acessar o Sistema
                     </a>
 
                 {% elif forloop.counter == 3 %}
 
-                    <a href="https://github.com/KevenLucas025/Sistema-de-Gerenciamento---Download/releases/download/v1.1.18/Sistema-de-Gerenciamento.zip"
-                       target="_blank"
-                       class="btn-mobile download">
-                        Download do Sistema
+                    <a href="https://sistemadegerenciamentoonline.onrender.com/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="btn-mobile">
+                        Acessar o Sistema Online
                     </a>
 
                 {% endif %}
@@ -160,6 +190,8 @@
 </section>
 
 
+
+
 <!-- PROJETO MAIS RECENTE -->
 <section class="projeto-case">
 
@@ -167,17 +199,26 @@
 
         <span class="case-label">Projeto mais recente</span>
 
-        <h2>Monitor de Preços Telegram</h2>
+        <h2>Sistema de Gerenciamento Online</h2>
 
         <p>
-            Sistema inteligente para monitoramento automático de ofertas utilizando
-            Web Scraping, SQLite e integração com a API do Telegram.
+            Uma nova etapa na evolução do meu Sistema de Gerenciamento Desktop.
+            Desenvolvido para a Web, o projeto traz uma experiência mais moderna,
+            acessível e dinâmica, permitindo gerenciar informações de diferentes
+            áreas em uma única plataforma.
         </p>
 
         <div class="case-tags">
             <span>Python</span>
-            <span>Selenium</span>
-            <span>SQLite</span>
+            <span>Django</span>
+            <span>JavaScript</span>
+            <span>HTML5</span>
+            <span>CSS3</span>
+            <span>Bootstrap</span>
+            <span>SQLite (local)</span>
+            <span>PostgreSQL (produção)</span>
+            <span>WebSockets</span>
+            <span>Gmail API</span>
             <span>Telegram API</span>
         </div>
 
@@ -188,8 +229,8 @@
         <div class="case-imagem">
 
             <img
-                src="{% static 'imagens_projetos/monitor_precos_telegram_branco.png' %}"
-                alt="Monitor de Preços">
+                src="{% static 'imagens_projetos/Sistema_de_Gerenciamento_Online.jpeg' %}"
+                alt="Sistema de Gerenciamento Online">
 
         </div>
 
@@ -198,30 +239,39 @@
             <h3>Sobre o projeto</h3>
 
             <p>
-                O sistema realiza buscas automáticas em lojas online,
-                registra todo o histórico de preços em um banco SQLite
-                e envia notificações para grupos do Telegram sempre que
-                um produto atinge o valor desejado.
+                O Sistema de Gerenciamento Online foi desenvolvido com o objetivo
+                de ampliar as possibilidades da versão Desktop, trazendo novos
+                recursos e aprimorando a organização e o controle das informações.
+                A plataforma reúne diferentes módulos em um ambiente integrado,
+                com gerenciamento de usuários, clientes, produtos, estoque e
+                outras funcionalidades administrativas.
             </p>
 
             <div class="case-lista">
 
-                <div>✔ Web Scraping automático</div>
+                <div>✔ Gerenciamento de usuários e permissões</div>
 
-                <div>✔ Histórico completo de preços</div>
+                <div>✔ Cadastro e controle de clientes e produtos</div>
 
-                <div>✔ Banco SQLite</div>
+                <div>✔ Controle de estoque e histórico de movimentações</div>
 
-                <div>✔ Alertas em tempo real</div>
+                <div>✔ Sistema de notificações e comunicação</div>
+
+                <div>✔ Recuperação de senha por e-mail</div>
+
+                <div>✔ Interface responsiva com temas claro e escuro</div>
+
+                <div>✔ Assistente integrado SIGO - IA</div>
 
             </div>
 
             <a
-                href="https://t.me/+EzDDZqe4TAY0ZWZh"
+                href="https://sistemadegerenciamentoonline.onrender.com/"
                 target="_blank"
+                rel="noopener noreferrer"
                 class="btn-case">
 
-                Acessar grupo do Telegram
+                Acessar o sistema online
 
             </a>
 
@@ -230,6 +280,7 @@
     </div>
 
 </section>
+
 
 
   <!-- MODAL PERSONALIZADO -->
@@ -251,15 +302,17 @@
 
 
 
+  <!-- DEFINIR QUANDO  TIVER UM PROJETO EM MENTE, APENAS RETIRAR ESSE COMENTÁRIO
 <section class="projeto-futuro">
 
     <div class="futuro-header">
 
-        <h2>Próximo Projeto</h2>
+        <h2>O que vem por aí?</h2>
 
         <p>
-            O próximo passo do portfólio será disponibilizar uma versão online do
-            Sistema de Gerenciamento, permitindo acesso diretamente pelo navegador.
+            Novas ideias, desafios e projetos fazem parte da minha jornada
+            como desenvolvedor. Estou sempre buscando oportunidades para
+            aprender, experimentar tecnologias e transformar ideias em soluções.
         </p>
 
     </div>
@@ -267,32 +320,33 @@
     <div class="futuro-card">
 
         <div class="futuro-status">
-            🚧 Em Desenvolvimento
+            Em planejamento
         </div>
 
-        <h3>Sistema de Gerenciamento Online</h3>
+        <h3>Próximo projeto em desenvolvimento</h3>
 
         <p>
-            O sistema será também executado para uma aplicação web, mantendo os recursos da
-            versão desktop e adicionando novas funcionalidades para acesso remoto.
+            Ainda sem um projeto definido. O próximo desafio será uma nova
+            oportunidade de colocar meus conhecimentos em prática, explorar
+            novas tecnologias e desenvolver algo útil e funcional.
         </p>
 
         <div class="futuro-features">
 
-            <div>🌐 Acesso via navegador</div>
+            <div>💡 Novas ideias</div>
 
-            <div>👥 Login de usuários</div>
+            <div>🚀 Novos desafios</div>
 
-            <div>☁ Banco de dados online</div>
+            <div>💻 Novas tecnologias</div>
 
-            <div>📊 Dashboard interativo</div>
+            <div>⚙️ Aprendizado contínuo</div>
 
         </div>
 
     </div>
 
 </section>
-
+-->
 
 <!-- PROJETO MAIS RECENTE -->
 <section class="mais-projetos">
